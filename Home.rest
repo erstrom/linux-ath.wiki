@@ -1,1 +1,34 @@
 Welcome to the linux-ath wiki!
+
+Generate ath10k firmware files
+==============================
+
+ath10k has its own firmware format. Standard qca firmware files
+(qwlan30.bin, athwlan.bin etc.) must be converted into the ath10k
+format using the tool *ath10k-fwencoder*
+
+*ath10k-fwencoder* is a part of the qca-swiss-army-knife package:
+
+https://github.com/qca/qca-swiss-army-knife.git
+
+Usage instructions:
+
+.. code-block:: bash
+
+    $ git clone https://github.com/qca/qca-swiss-army-knife.git
+    $ cd qca-swiss-army-knife
+    $ ./tools/scripts/ath10k/ath10k-fwencoder \
+    $         --create \
+    $         --otp /path/to/otp30.bin \
+    $         --firmware /path/to/qwlan30.bin \
+    $         --set-wmi-op-version=tlv \
+    $         --set-htt-op-version=tlv \
+    $         --set-fw-api=5 \
+    $         --features=ignore-otp-result \
+
+SDIO fw (usually named qwlan30.bin) must be obtained from the module vendor.
+
+USB firmware (usually named athwlan.bin) for Linksys WUSB6100M can be
+downloaded from:
+
+http://downloads.linksys.com/downloads/driver/Win10.zip
