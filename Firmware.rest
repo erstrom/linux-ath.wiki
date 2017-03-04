@@ -13,16 +13,16 @@ Usage instructions:
 
 .. code-block:: bash
 
-    $ git clone https://github.com/qca/qca-swiss-army-knife.git
-    $ cd qca-swiss-army-knife
-    $ ./tools/scripts/ath10k/ath10k-fwencoder \
-    $         --create \
-    $         --otp /path/to/otp30.bin \
-    $         --firmware /path/to/qwlan30.bin \
-    $         --set-wmi-op-version=tlv \
-    $         --set-htt-op-version=tlv \
-    $         --set-fw-api=5 \
-    $         --features=ignore-otp-result \
+    git clone https://github.com/qca/qca-swiss-army-knife.git
+    cd qca-swiss-army-knife
+    ./tools/scripts/ath10k/ath10k-fwencoder \
+            --create \
+            --otp /path/to/otp30.bin \
+            --firmware /path/to/qwlan30.bin \
+            --set-wmi-op-version=tlv \
+            --set-htt-op-version=tlv \
+            --set-fw-api=5 \
+            --features=ignore-otp-result \
 
 SDIO fw (usually named qwlan30.bin) must be obtained from the module vendor.
 
@@ -68,5 +68,5 @@ of interest:
 
 .. code-block:: bash
 
-    $ ln -s eeprom_qca9377_7_1p1_Robin_clpc_ce.bin board-usb.bin
+    ln -s eeprom_qca9377_7_1p1_Robin_clpc_ce.bin board-usb.bin
 
