@@ -1,1 +1,64 @@
-TODO: Add description of branching strategy
+ath10k sdio and usb branches
+============================
+
+Most branches in this repo is based on Kalle Valo's master branch in
+the official ath10k tree:
+
+git://git.kernel.org/pub/scm/linux/kernel/git/kvalo/ath.git
+
+Each branch uses one of Kalle's tags as starting point. Example:
+
+*ath-201702230911-ath10k-sdio-usb*
+
+The above branch is based on the tag: *ath-201702230911*
+
+I guess the tag names are self-explanatory...
+
+The master branch is pointing to the latest ath-<DATE>-ath10k-<DESCRIPTION> branch
+and will be continuously rebased in order to always point to the latest version
+of the patches.
+
+Backport branches
++++++++++++++++++
+
+I currently have one backport branch for an older kernel:
+
+- backport-v4.4.13-ath-usb-sdio-v1
+
+The backport branches are manual backports of my sdio and usb patches and has nothing
+to do with the linux backports project or the ath10k backports.
+
+The intention is only to add the sdio and usb patches to an older version of ath10k
+that comes with an older kernel. This means that ath10k features and bugfixes
+(could be PCIe stuff or other generic stuff etc.) that will be obtained if using the
+official kernel backports will be missing.
+
+If you have another kernel than any of my backports, you will have to generate the
+patches manually and apply them to your kernel. It is recommended to use the
+backport branch with the version "closest" to your version when generating patches.
+
+Generate patches
+----------------
+
+The below instructions summarize the process of generating a patch series from
+one branch and how to apply them on another.
+
+First, generate the patches:
+
+.. code-block:: bash
+
+    git clone https://github.com/erstrom/linux-ath.git
+    cd linux-ath
+    git checkout backport-v4.4.13-ath-usb-sdio-v1
+    git format-patch v4.4.13 -o patches-backport-v4.4.13-ath-usb-sdio-v1
+
+The next step is to apply the patches on your tree:
+
+.. code-block:: bash
+
+    cd /path/to/your/tree
+    git checkout your-dev-branch
+    git am -3 /path/to/patches-backport-v4.4.13-ath-usb-sdio-v1/*
+
+The *-3* option to ``git am`` is recommended in case there will be conflicts (which
+is quite likely if there is a big difference in kernel versions)
