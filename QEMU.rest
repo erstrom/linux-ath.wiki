@@ -1,0 +1,169 @@
+QEMU
+====
+
+ath10k + buildroot + QEMU
+-------------------------
+
+Buildroot has a qemu defconfig that can be used as a basis for a custom image.
+We just need to update it to use a custom kernel and defconfig.
+
+It is recommended to use an as "small" kernel defconfig as possible with
+buildroot since there is no point in bloating the system with unnecessary
+stuff that we won't use. So, don't use your .config of your desktop.
+Instead update the qemu defconfig used by buildroot by default.
+
+QEMU and USB
+++++++++++++
+
+It is not recommended to run QEMU with root privileges, so it might
+be necessary to change the permissions of the USB devices that is going to be
+connected to the QEMU system.
+
+The easiest way to change the permissions for a specific device is to add
+an udev rule.
+
+In our case, we want the WSUB6100M to be accessible (read and write) by a non
+root user.
+
+Insert the WUSB6100M into the host computer and check the dmesg log.
+Below is an example:
+
+::
+
+	[ 5879.905517] usb 3-2: new high-speed USB device number 4 using xhci_hcd
+
+The log message tells us that it is device number 4 on usb bus 3.
+
+Create an udev rule for WUSB6100Me in ``/etc/udev/rules.d``.
+In our case the rule will look like this:
+
+::
+
+	/etc/udev/rules.d/51-wusb6100.rules
+	-----------------------------------
+
+	SUBSYSTEMS=="usb", ACTION=="add", ATTRS{idVendor}=="13b1", ATTRS{idProduct}=="0042", MODE="0666"
+
+Once the rule is created it is time to test it.
+In order to test the udev rule, issue the below command:
+
+::
+
+	udevadm test $(udevadm info -q path -n /dev/bus/usb/003/004) 2>&1
+
+The path to the usb device (*/dev/bus/usb/003/004* in the above example)
+can be derived from the dmesg output. *003* is the bus number and *004*
+is the device number.
+
+Check the output and verify the rule is correct and that no other
+rule is overriding it. In our case, the rule number (51) is important
+since we want our rule file to override the default settings for device
+nodes (we need our custom rule to be executed after *50-udev-default*) .
+
+Once we are satisfied with the rules, they should be updated globally:
+
+::
+
+	udevadm control --reload
+
+Buildroot build
++++++++++++++++
+
+A ready-to-use buildroot repo is available here:
+
+https://github.com/erstrom/buildroot.git
+
+branch: *ath10k-qemu*
+
+It contains all packages etc. needed to setup an ath10k test environment.
+
+First, clone and build the custom buildroot QEMU system:
+
+::
+
+	git clone https://github.com/erstrom/buildroot.git
+	cd buildroot
+	git checkout ath10k-qemu
+	make qemu_ath10k_x86_64_defconfig
+	make
+
+If you want to modify any settings (like changing kernel version etc.),
+just run a ``make menuconfig`` and change all default settings to suite
+your needs.
+
+If you want to use wpa_supplicant to connect to your AP, you would most
+likely want to create a custom *wpa_supplicant.conf* file on the target
+rootfs.
+
+The easiest way to do this is to add the *wpa_supplicant.conf* file to
+the rootfs overlay directory:
+
+::
+
+	wpa_passphrase <ssid> <password> > board/qemu/x86_64/rootfs-overlay-ath10k-test/etc/wpa_supplicant.conf
+
+The next step is to run qemu.
+
+Run QEMU
+++++++++
+
+Before launching QEMU, make sure the ath10k_usb module is not loaded on
+the host system. It is recommended to blacklist it if it is present on
+the host.
+
+Launch QEMU with the below command:
+
+::
+
+	qemu-system-x86_64 -kernel output/images/bzImage \
+		-initrd output/images/rootfs.cpio \
+		-usb \
+		-device usb-ehci,id=ehci \
+		-device usb-host,vendorid=0x13b1,productid=0x0042
+
+*vendorid=0x13b1,productid=0x0042* is the vendor and product id of the
+WUSB6100M.
+
+*-device usb-ehci,id=ehci* is important in order to make sure QEMU creates
+a virtual EHCI USB bus (using the *-usbdevice host:0x13b1:0x0042* option
+will result in QEMU creating a UHCI bus instead).
+
+Make sure QEMU has write access to the usb device. See `QEMU and USB`_ for
+more details.
+
+Test ath10k_usb
++++++++++++++++
+
+Once the virtual system has booted, make sure the WUSB6100M is properly
+connected (use *lsusb* or similar check that the usb device is present).
+
+If connected properly, load the kernel module:
+
+::
+
+	modprobe ath10k_usb
+
+Make sure the network device (*wlan0* by default) has been created:
+
+::
+
+	ifconfig -a
+
+To connect to an AP:
+
+::
+
+	wpa_supplicant -B -Dnl80211 -iwlan0 -c /etc/wpa_supplicant.conf
+
+The above command assumes you have added your own */etc/wpa_supplicant.conf*
+with the correct setup for your network.
+
+To obtain an IP address with udhcpc (busybox dhcp client):
+
+::
+
+	udhcpc -i wlan0
+
+Do some testing...
+
+
