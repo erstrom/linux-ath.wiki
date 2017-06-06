@@ -174,4 +174,246 @@ To obtain an IP address with udhcpc (busybox dhcp client):
 
 Do some testing...
 
+ath10k + ARCH + QEMU
+--------------------
+
+This section describes how to run Linux in a QEMU environment with an
+initrd produced by the ARCH tool *mkinitcpio*.
+
+*mkinitcpio* is a tool used to generate initrd cpio archives containing
+tools copied from the current system. This is a quite big difference when
+compared to buildroot where all programs in the initrd is built from
+source.
+
+*mkinitcpio* is a part of the ARCH Linux distribution and is intended for
+creating initrd's for ARCH based systems. It is possible that the tool will
+work with other distributions as well, but this is nothing I have tried.
+
+Build custom kernel for ath10k test
++++++++++++++++++++++++++++++++++++
+
+Use a standard kernel config with ath10k enabled.
+
+It is recommended to install the kernel modules in a dedicated install
+directory:
+
+::
+
+	cd /path/to/kernel_tree
+	make && \
+	make modules_install INSTALL_MOD_PATH=/path/to/local/install/dir
+
+The above command will install all modules into
+*/path/to/local/install/dir/lib/modules/<kernel version>*.
+
+The modules in this directory will be used later on by *mkinitcpio*
+
+Generate initramfs with mkinitcpio
+++++++++++++++++++++++++++++++++++
+
+This section shows how mkinitcpio can be used to generate a simple root file
+system for QEMU.
+
+A more detailed description about mkinitcpio can be found in the ARCH
+Linux wiki:
+
+https://wiki.archlinux.org/index.php/mkinitcpio
+
+Generate an initrd image with mkinitcpio using the below invocation.
+
+Make sure *mkinitcpio* is invoked with *fakeroot*! Otherwise the generated
+initrd will not have device nodes etc., setup properly.
+
+::
+
+	fakeroot -- mkinitcpio \
+	-c /path/to/custom/mkinitcpio.conf \
+	-g /path/to/initramfs.img \
+	-k <kernel version> \
+	-r /path/to/local/install/dir
+
+*-g /path/to/initramfs.img* is the path to the generated initrd.
+
+*-k <kernel version>* and *-r /path/to/local/install/dir* will determine
+from where modules will be copied from. The *-r* argument must of course
+match the **INSTALL_MOD_PATH** variable used when installing the modules.
+The modules will be copied from
+*/path/to/local/install/dir/lib/modules/<kernel version>*
+
+*-c /path/to/custom/mkinitcpio.conf* is the path to the custom mkinitcpio
+configuration file. It specifies which tools and modules should be included
+in the initrd. Below is an example of a configuration file:
+
+::
+
+	mkinitcpio.conf
+	---------------
+	MODULES="ath10k_usb"
+	BINARIES="find iw wpa_supplicant wget dhcpcd lsusb"
+	HOOKS="base udev autodetect modconf block filesystems keyboard fsck extra-rootfs-overlay"
+
+*MODULES* lists all modules that will be copied into the initrd.
+All dependencies will be resolved by mkinitcpio, so there is no need to
+specify depending modules explicitly.
+
+*BINARIES* lists all programs that should be copied into the initrd.
+The programs will be copied from the current running system. Just as for
+modules, mkinitcpio will resolve all dependencies, so depending libraries
+don't need to be specified explicitly.
+
+*HOOKS* lists all mkinitcpio hooks that will be used when generating the
+initrd. A hook will add some dedicated functionality to the image.
+*base* contains basic functionality like init script etc., and is more or
+less mandatory. *udev* will add udev support and so on. *HOOKS* can either
+be "standard" hooks (those that come with mkinitcpio) or custom made.
+*extra-rootfs-overlay* in the above configuration is a custom hook that
+will populate the rootfs with some tools we need for testing ath10k
+(more on that later).
+
+Each hook will be executed in the order in which they are added to the
+space separated *HOOKS* list. In the above example it means that
+*extra-rootfs-overlay* will be executed last. Hence, the files added
+by this hook can be used to override files added by previous hooks.
+
+Custom mkinitcpio hooks
+_______________________
+
+.. important::
+	The instructions in this section assumes that mkinitcpio has support
+	for base path strip-off in the add_full_dir function.
+	As of 2017-06-06, the mainline mkinitcpio repository
+	(git://git.archlinux.org/mkinitcpio.git)
+	lacks this support (patches have been submitted, but have not yet been
+	integrated). For now on, use repo https://github.com/erstrom/mkinitcpio.git,
+	branch: functions-add_full_dir-v2
+
+Custom initcpio hooks can be added in a sub-directory within the current
+directory (the directory from where the script is executed) named *install*
+(*$PWD/install*) or in the mkinitcpio system wide directory
+(*/usr/lib/initcpio/install*).
+
+All scripts in the *install* directory will be sourced by *mkinitcpio*
+during execution and must follow a standardized format (each script should
+have its own *build* function).
+
+Below is the *extra-rootfs-overlay* hook that was introduced in the
+previous section:
+
+::
+
+	extra-rootfs-overlay
+	--------------------
+	#!/bin/bash
+
+	_d_rootfs_overlay="/path/to/rootfs-overlay"
+
+	build() {
+	  add_full_dir $_d_rootfs_overlay '*' $_d_rootfs_overlay
+	}
+
+	help() {
+	  cat <<HELPEOF
+	This hook installs a rootfs overlay from $_d_rootfs_overlay.
+	HELPEOF
+	}
+
+	# vim: set ft=sh ts=4 sw=4 et:
+
+The *build* function calls the *add_full_dir* function with three arguments.
+The first argument is the path to the rootfs-overlay directory containing
+the files that should be copied into the image (*/path/to/rootfs-overlay*)
+
+The second argument is a filter glob (all files will be copied in our case).
+
+The third argument is the strip-off path that will be stripped off from
+the rootfs overlay path before the files are added into the image.
+This argument will map */path/to/rootfs-overlay* on the host to */* in
+the initrd.
+
+The rootfs-overlay directory should contain at least the following:
+
+- A custom initramfs init script. This is a must since the default init
+  script provided by the *base* hook will do a *switch_root* to the "real"
+  rootfs. This is undesired in our case, since we don't have any rootfs
+  to switch to (we will run all our tests directly from the initramfs).
+- ath10k firmware.
+
+It is also recommended to add a wpa_supplicant configuration (if wpa_supplicant
+is to be used in the testing).
+
+Below is the directory layout of my own rootfs-overlay:
+
+::
+
+	rootfs-overlay/
+	├── init
+	├── etc
+	│   ├── init.d
+	│   │   ├── rcS
+	│   │   └── S01logging
+	│   ├── inittab
+	│   ├── modprobe.d
+	│   │   └── blacklist.conf
+	│   └── wpa_supplicant.conf
+	└── lib
+	    └── firmware
+	        └── ath10k
+	            ├── LICENSE.qca_firmware
+	            ...
+
+The blacklist.conf file is just an empty file used to override the
+file added by the *modconf* hook.
+
+The init script is a custom version of the default init script installed
+by the *base* hook.
+
+The most important part of the script is the removal of the *switch_root*:
+
+::
+
+	original /init
+	--------------
+	exec env -i \
+	    "TERM=$TERM" \
+	    /usr/bin/switch_root /new_root $init "$@"
+
+	"custom" /init
+	--------------
+	exec /sbin/init $*
+
+
+*exec /sbin/init* will start the busybox init daemon in the initrd.
+By default, it will read */etc/inittab* and follow the instructions in
+that file. This file and the init scripts in */etc/init.d* can be taken
+from buildroot.
+
+Run QEMU
+++++++++
+
+QEMU can be launched in the same way as in the buildroot case.
+
+Below is an invokation that uses *--enable-kvm* for faster execution
+(make sure virtualization instructions are enabled, usually in BIOS):
+
+::
+
+	qemu-system-x86_64 --enable-kvm \
+		-kernel /path/to/kernel_tree/arch/x86/boot/bzImage \
+		-initrd /path/to/initramfs.img \
+		-usb \
+		-device usb-ehci,id=ehci \
+		-device usb-host,vendorid=0x13b1,productid=0x0042 \
+		-append "console=ttyS0" \
+		-nographic \
+		-m 1024
+
+*-append "console=ttyS0"* will append the console=ttyS0 to the kernel
+command line. When combined with *-nographic*, QEMU will write
+all output to the current console and no QEMU window will be created.
+The kernel command line is actually empty by default, so *console=ttyS0*
+will be our only option. Note that we don't need any *root=* option since
+we will use the initrd as our only rootfs.
+
+*-m 1024* sets the virtual machine memory to 1 Gb (default is 128 Mb, which
+might be unsufficient)
 
