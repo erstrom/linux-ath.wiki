@@ -1,6 +1,14 @@
 QEMU
 ====
 
+This section shows how ath10k can be used with QEMU. Debugging with QEMU
+can be very useful if the driver is not fully stable since a kernel panic
+can potentially render the entire system useless.
+When using QEMU, a faulty system can easily be rebooted and a test can be
+repeated over and over without having to reboot the computer.
+Another nice feature with QEMU is that it offers an easy way to debug the
+kernel with gdb (since it has an integrated gdb server).
+
 ath10k + buildroot + QEMU
 -------------------------
 
