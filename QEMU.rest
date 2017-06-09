@@ -392,7 +392,7 @@ Run QEMU
 
 QEMU can be launched in the same way as in the buildroot case.
 
-Below is an invokation that uses *--enable-kvm* for faster execution
+Below is an invocation that uses *--enable-kvm* for faster execution
 (make sure virtualization instructions are enabled, usually in BIOS):
 
 ::
@@ -407,7 +407,7 @@ Below is an invokation that uses *--enable-kvm* for faster execution
 		-nographic \
 		-m 1024
 
-*-append "console=ttyS0"* will append the console=ttyS0 to the kernel
+*-append "console=ttyS0"* will append *console=ttyS0* to the kernel
 command line. When combined with *-nographic*, QEMU will write
 all output to the current console and no QEMU window will be created.
 The kernel command line is actually empty by default, so *console=ttyS0*
@@ -416,4 +416,118 @@ we will use the initrd as our only rootfs.
 
 *-m 1024* sets the virtual machine memory to 1 Gb (default is 128 Mb, which
 might be unsufficient)
+
+Debugging with QEMU
+-------------------
+
+QEMU has an integrated gdb server, so debugging the kernel with gdb is
+relatively easy.
+
+Make sure the kernel (and modules) that is going to be debugged is built
+with **CONFIG_DEBUG_INFO=y**.
+**CONFIG_FRAME_POINTER=y** is also recommended.
+
+Launch QEMU with the *-s* option in order to enable the gdb server.
+
+Below shows an invocation with *-s* and *-S*. *-S* will halt the QEMU
+system and wait for the gdb client to start it. This is the recommended
+approach when debugging with QEMU.
+
+::
+
+	qemu-system-x86_64 --enable-kvm \
+		-s -S \
+		-kernel /path/to/kernel_tree/arch/x86/boot/bzImage \
+		-initrd /path/to/initramfs.img \
+		-usb \
+		-device usb-ehci,id=ehci \
+		-device usb-host,vendorid=0x13b1,productid=0x0042 \
+		-append "console=ttyS0" \
+		-nographic \
+		-m 1024
+
+In another terminal, launch gdb and connect to the QEMU gdb server.
+By default, QEMU will use TCP port 1234 for the gdb server.
+
+Below is an invocation of gdb that launches a few commands at startup.
+First, the vmlinux elf file is loaded. Then, a connection to to the QEMU
+gdb server is established (localhost:1234). A breakpoint is added in
+*start_kernel* (the kernel entry point) and the *continue* command is
+issued. Since QEMU was launched with *-S*, it will start executing
+as soon as *continue* has been issued and stop in *start_kernel*.
+
+The next steps are a little bit more confusing.
+We disconnect from the server just to reconnect again.
+This is done to circumvent an issue described in the following stack
+overflow post:
+
+http://stackoverflow.com/questions/11408041/how-to-debug-the-linux-kernel-with-gdb-and-qemu
+
+::
+
+	gdb \
+		-ex "add-auto-load-safe-path $(pwd)" \
+		-ex "file /path/to/kernel_tree/vmlinux" \
+		-ex 'set arch i386:x86-64:intel' \
+		-ex 'target remote localhost:1234' \
+		-ex 'break start_kernel' \
+		-ex 'continue' \
+		-ex 'disconnect' \
+		-ex 'set arch i386:x86-64' \
+		-ex 'target remote localhost:1234'
+
+The stack overflow post is addressing a known (and appearently not fixed)
+issue with QEMU and gdb.
+
+You can always try without the above (quite cumbersome) procedure, but
+watch out for the below error message:
+
+::
+
+	Remote 'g' packet reply is too long:
+
+If the above error message appears, please try again with the gdb invocation
+shown above.
+
+Debugging kernel modules
+++++++++++++++++++++++++
+
+If ath10k is built as modules (the usual case), the .ko file must be loaded
+into gdb as well.
+
+This is done with the *add-symbol-file* command.
+The *add-symbol-file* command takes the file to load and the address of
+where the *.text* section is mapped as arguments.
+
+The location in memory of *.text* for a kernel module can be obtained from
+the below sysfs path:
+
+::
+
+	cat /sys/module/<module name>/sections/.text
+
+It is likely that the module gets mapped to the same address every time QEMU is
+started, so the *add-symbol-file* may be added directly to the gdb command.
+
+Below shows an invocation of gdb where the symbols from *mac80211* are loaded
+into address 0xffffffffa0000000 and a breakpoint is set in *ieee80211_rx_napi*
+
+::
+
+	gdb \
+		-ex "add-auto-load-safe-path $(pwd)" \
+		-ex "file /path/to/kernel_tree/vmlinux" \
+		-ex 'set arch i386:x86-64:intel' \
+		-ex 'target remote localhost:1234' \
+		-ex 'break start_kernel' \
+		-ex 'continue' \
+		-ex 'disconnect' \
+		-ex 'set arch i386:x86-64' \
+		-ex 'target remote localhost:1234' \
+		-ex "add-symbol-file $MAC80211 0xffffffffa0000000" \
+		-ex 'break ieee80211_rx_napi'
+
+It is obviously very important that the module does in fact gets loaded into
+address 0xffffffffa0000000 in order for the above command to work, so make
+sure to read the address of *.text* before you start debugging.
 
