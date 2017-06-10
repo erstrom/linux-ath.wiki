@@ -42,7 +42,7 @@ Below is an example:
 
 The log message tells us that it is device number 4 on usb bus 3.
 
-Create an udev rule for WUSB6100Me in ``/etc/udev/rules.d``.
+Create an udev rule for WUSB6100M in ``/etc/udev/rules.d``.
 In our case the rule will look like this:
 
 ::
@@ -232,7 +232,7 @@ initrd will not have device nodes etc., setup properly.
 	-k <kernel version> \
 	-r /path/to/local/install/dir
 
-*-g /path/to/initramfs.img* is the path to the generated initrd.
+*-g /path/to/initramfs.img* is the path to the initrd that will be created.
 
 *-k <kernel version>* and *-r /path/to/local/install/dir* will determine
 from where modules will be copied from. The *-r* argument must of course
