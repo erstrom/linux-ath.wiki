@@ -127,7 +127,9 @@ Launch QEMU with the below command:
 		-initrd output/images/rootfs.cpio \
 		-usb \
 		-device usb-ehci,id=ehci \
-		-device usb-host,vendorid=0x13b1,productid=0x0042
+		-device usb-host,vendorid=0x13b1,productid=0x0042 \
+		-append "console=ttyS0" \
+		-nographic
 
 *vendorid=0x13b1,productid=0x0042* is the vendor and product id of the
 WUSB6100M.
@@ -138,6 +140,10 @@ will result in QEMU creating a UHCI bus instead).
 
 Make sure QEMU has write access to the usb device. See `QEMU and USB`_ for
 more details.
+
+The above qemu call have been added in a wrapper script:
+
+*support/scripts/run-qemu-ath10k_usb.sh*
 
 Test ath10k_usb
 +++++++++++++++
