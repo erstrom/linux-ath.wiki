@@ -1,3 +1,37 @@
+linux-ath
+=========
+
 Welcome to the linux-ath wiki!
 
 Use the Pages links on the right to navigate the wiki.
+
+The *linux-ath.git* repo is a clone of Kalle Valo's *ath.git* tree with
+SDIO, USB and HL patches added.
+
+The HL (High Latency) patches are patches common for both USB and SDIO.
+
+Current status
+==============
+
+The SDIO patches was added to the mainline kernel in version 4.13-rc1
+and the USB patches was added in version 4.14-rc1.
+The HL patches have not yet been added to mainline.
+
+SDIO
+++++
+
+The SDIO patches are currently not fully functional.
+It is possible to scan for access points but not to connect.
+
+USB
++++
+
+The HL patches present in branch *ath-201708311818-ath10k-high-latency*
+and onward have working USB support with the below limitations/features:
+
+- STA mode only.
+- WPA2 security.
+- TX throughput: Currently about ~500 kbytes/s.
+- RX throughput: I have reached ~22 Mbytes/s.
+
+AP functionality has not been tested.
