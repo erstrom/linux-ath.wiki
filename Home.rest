@@ -17,11 +17,18 @@ The SDIO patches was added to the mainline kernel in version 4.13-rc1
 and the USB patches was added in version 4.14-rc1.
 The HL patches have not yet been added to mainline.
 
+Note that the USB and SDIO support found in the mainline kernel is
+useless without the HL patches!
+
 SDIO
 ++++
 
-The SDIO patches are currently not fully functional.
-It is possible to scan for access points but not to connect.
+From *ath-201709250721-ath10k-high-latency-silex-sdio* and onwards
+SDIO is working fairly well.
+
+The *-silex-sdio* branches contain the patches from Alagu Sankar
+that fixes the missing pieces. The master contains these patches
+as well.
 
 USB
 +++
