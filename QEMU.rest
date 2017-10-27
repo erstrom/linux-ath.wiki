@@ -79,7 +79,7 @@ Buildroot build
 
 A ready-to-use buildroot repo is available here:
 
-https://github.com/erstrom/buildroot.git
+https://github.com/erstrom/buildroot-ath10k-test.git
 
 branch: *ath10k-qemu*
 
