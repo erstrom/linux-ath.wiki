@@ -18,24 +18,17 @@ The master branch is pointing to the latest ath-<DATE>-ath10k-<DESCRIPTION> bran
 and will be continuously rebased in order to always point to the latest version
 of the patches.
 
-Backport branches
+Mainline branches
 +++++++++++++++++
 
-I currently have one backport branch for an older kernel:
+Some branches are based on linux mainline releases.
+These branches have a name beginning with a mainline version followed by *ath10k-sdio*:
 
-- backport-v4.4.13-ath-usb-sdio-v1
+**vX.Y-ath10k-sdio**
 
-The backport branches are manual backports of my sdio and usb patches and has nothing
-to do with the linux backports project or the ath10k backports.
-
-The intention is only to add the sdio and usb patches to an older version of ath10k
-that comes with an older kernel. This means that ath10k features and bugfixes
-(could be PCIe stuff or other generic stuff etc.) that will be obtained if using the
-official kernel backports will be missing.
-
-If you have another kernel than any of my backports, you will have to generate the
-patches manually and apply them to your kernel. It is recommended to use the
-backport branch with the version "closest" to your version when generating patches.
+All SDIO patches have been added on top the kernel release, so it should be fairly
+easy to cherry-pick or generate a series of patches (if you want'to apply the patches
+to a custom branch).
 
 Generate patches
 ----------------
@@ -49,8 +42,8 @@ First, generate the patches:
 
     git clone https://github.com/erstrom/linux-ath.git
     cd linux-ath
-    git checkout backport-v4.4.13-ath-usb-sdio-v1
-    git format-patch v4.4.13 -o patches-backport-v4.4.13-ath-usb-sdio-v1
+	git checkout v4.19-ath10k-sdio
+    git format-patch v4.19 -o patches-v4.19-ath10k-sdio
 
 The next step is to apply the patches on your tree:
 
@@ -58,7 +51,7 @@ The next step is to apply the patches on your tree:
 
     cd /path/to/your/tree
     git checkout your-dev-branch
-    git am -3 /path/to/patches-backport-v4.4.13-ath-usb-sdio-v1/*
+    git am -3 /path/to/patches-v4.19-ath10k-sdio/*
 
 The *-3* option to ``git am`` is recommended in case there will be conflicts (which
 is quite likely if there is a big difference in kernel versions)

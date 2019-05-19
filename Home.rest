@@ -15,10 +15,16 @@ Current status
 
 The SDIO patches was added to the mainline kernel in version 4.13-rc1
 and the USB patches was added in version 4.14-rc1.
-The HL patches have not yet been added to mainline.
+The HL patches was added to mainline in version 4.20.
 
 Note that the USB and SDIO support found in the mainline kernel is
 useless without the HL patches!
+
+SDIO and USB support in mainline is still not complete as of version 5.1!
+You will need to use some extra patches from this tree in order to have
+a working ath10k SDIO or USB device.
+
+See the branches section for more info.
 
 SDIO
 ++++
@@ -32,6 +38,10 @@ as well.
 
 USB
 +++
+
+**N.B.**
+
+**I am no longer actively maintaining ath10k USB since the workload is too big!**
 
 The HL patches present in branch *ath-201708311818-ath10k-high-latency*
 and onward have working USB support with the below limitations/features:
