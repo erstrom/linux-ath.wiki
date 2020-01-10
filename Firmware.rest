@@ -63,6 +63,53 @@ different regions:
 I guess that *ce* is indended for Europe and *fcc* for America, but any of the
 files will do.
 
+The board data should be added to the board file for the chipset.
+The board file is named *board-2.bin* (the number at the end is the ABI version).
+Each chipset has one board file that contain the board data for all boards using that chipset.
+
+Default board files can be found in the ath10k-firmware repo:
+
+https://github.com/kvalo/ath10k-firmware.git
+
+For QCA9377, the board file is located in *QCA9377/hw1.0/board-2.bin*
+
+Start off by extracting all board data files from *board-2.bin* using the tool *ath10k-bdencoder*.
+This tool is also part of the qca-swiss-armyknife repository (see above)::
+
+    ./tools/scripts/ath10k/ath10k-bdencoder \
+	        -e <path-to-ath10k-firmware-repo>/QCA9377/hw1.0/board-2.bin
+
+Then edit the generated json file *board-2.json* and add a new array member at the end of the array.
+
+Each board has a JSON object containing a *names* and *data* field.
+The *names* field is used by the driver at startup to determine if the board data is applicable for the current device.
+It consists of a comma separated list of attributes. Most of them are self-explanatory I guess.
+
+Below is an example for the WUSB6100M USB device::
+
+    ...
+    {
+        "names": [
+            "bus=usb,vendor=13b1,device=0042,subsystem-vendor=0000,subsystem-device=0000"
+        ],
+        "data": "eeprom_qca9377_7_1p1_Robin_clpc_ce.bin.bin"
+    }
+
+Note that *bus* is set to *usb* and that *vendor* and *device* are set to the USB vendor and device ID of the device.
+Currently, the *subsystem-vendor* and *subsystem-device* properties are not used for USB and SDIO so they are set to 0.
+
+When *board-2.json* has been updated, go ahead and create a new board file::
+
+    ./tools/scripts/ath10k/ath10k-bdencoder -c board-2.json
+
+A new version of *board-2.bin* containing the new board data will be created.
+
+Older kernels
+-------------
+
+In older versions of the driver, the board files for USB and SDIO are expected
+to be named *board-usb.bin* and *board-sdio.bin* resepectively.
+
 The recommended approach is to create a symlink pointing to the board file
 of interest:
 
